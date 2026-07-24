@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Popcorn Sorter — Task 1 (larger items, no 33)</title>
+    <style>
+        :root {
+            --bg: #f5f0e8;
+            --card-bg: #ffffff;
+            --text: #4a3f35;
+            --accent: #d4a574;
+            --accent-hover: #c08a5c;
+            --success: #4caf50;
+            --error: #e53935;
+            --shadow: 0 4px 16px rgba(0,0,0,0.08);
+            --shadow-lg: 0 8px 30px rgba(0,0,0,0.12);
+            --radius: 16px;
+            --radius-sm: 10px;
+            --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --transition: 0.2s ease;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: var(--bg);
+            font-family: var(--font);
+            color: var(--text);
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+            padding: 12px;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 1000px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .tab-bar { display: flex; justify-content: center; }
+        .tab-btn {
+            background: var(--card-bg);
+            border: 2px solid var(--accent);
+            color: var(--accent);
+            padding: 12px 32px;
+            border-radius: 50px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: default;
+            box-shadow: var(--shadow);
+            letter-spacing: 0.02em;
+            pointer-events: none;
+        }
+        .tab-btn.active { background: var(--accent); color: #fff; }
+
+        .instruction-card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            padding: 12px 20px;
+            text-align: center;
+            font-size: 16px;
+            font-weight: 500;
+            color: #6b5e52;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 46px;
+        }
+
+        .image-wrapper { display: flex; align-items: center; justify-content: center; }
+        .image-container {
+            position: relative;
+            width: 80vh;
+            width: 80dvh;
+            height: 80vh;
+            height: 80dvh;
+            max-width: 85vw;
+            max-height: 85vw;
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: var(--shadow-lg);
+            background: #e8e0d5;
+            cursor: default;
+            flex-shrink: 0;
+        }
+        .image-container .bg-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            pointer-events: none;
+            background: #e8e0d5;
+        }
+
+        /* Увеличенный размер предметов: 15% (в 1.5 раза больше исходных 10%) */
+        .placed-item {
+            position: absolute;
+            width: 15%;
+            aspect-ratio: 1 / 1;
+            object-fit: contain;
+            cursor: grab;
+            border: 3px solid transparent;
+            border-radius: 8px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            z-index: 5;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            pointer-events: auto;
+            background: transparent;
+            padding: 2px;
+            transform: translate(-50%, -50%);
+        }
+        .placed-item:active { cursor: grabbing; }
+        .placed-item.correct {
+            border-color: var(--success) !important;
+            box-shadow: 0 0 20px rgba(76,175,80,0.6);
+            z-index: 6;
+        }
+        .placed-item.wrong {
+            border-color: var(--error) !important;
+            box-shadow: 0 0 18px rgba(229,57,53,0.55);
+            z-index: 6;
+            animation: shake 0.4s ease-out;
+        }
+        @keyframes shake {
+            0%,100%{ transform: translate(-50%,-50%) translateX(0); }
+            15%{ transform: translate(-50%,-50%) translateX(-5px); }
+            30%{ transform: translate(-50%,-50%) translateX(5px); }
+            45%{ transform: translate(-50%,-50%) translateX(-4px); }
+            60%{ transform: translate(-50%,-50%) translateX(4px); }
+            75%{ transform: translate(-50%,-50%) translateX(-2px); }
+            90%{ transform: translate(-50%,-50%) translateX(2px); }
+        }
+
+        .drag-clone {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.9;
+            border-radius: 10px;
+            box-shadow: 0 12px 28px rgba(0,0,0,0.3);
+            object-fit: contain;
+            background: transparent;
+            transition: none;
+        }
+
+        .button-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+        .btn {
+            padding: 14px 28px;
+            border-radius: 50px;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            letter-spacing: 0.02em;
+            transition: all var(--transition);
+            font-family: var(--font);
+            min-width: 120px;
+            text-align: center;
+            box-shadow: var(--shadow);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn-check { background: var(--accent); color: #fff; }
+        .btn-check:hover { background: var(--accent-hover); box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+        .btn-check:active { transform: scale(0.96); }
+        .btn-reset { background: #fff; color: #6b5e52; border: 2px solid #d4c8b8; }
+        .btn-reset:hover { background: #fdf8f2; border-color: #c0a88d; box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+        .btn-reset:active { transform: scale(0.96); }
+
+        .hearts-layer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: 10000;
+        }
+        .heart {
+            position: absolute; font-size: 26px; animation: fall linear forwards;
+            pointer-events: none; opacity: 0;
+        }
+        @keyframes fall {
+            0%{ opacity:1; transform: translateY(0) rotate(0deg) scale(1); }
+            30%{ opacity:1; transform: translateY(18vh) rotate(15deg) scale(1.2); }
+            70%{ opacity:0.7; transform: translateY(55vh) rotate(-10deg) scale(0.9); }
+            100%{ opacity:0; transform: translateY(105vh) rotate(25deg) scale(0.4); }
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 6px; }
+            .app-container { gap: 10px; max-width: 100%; }
+            .tab-btn { font-size: 16px; padding: 10px 24px; }
+            .instruction-card { font-size: 14px; padding: 10px 14px; border-radius: var(--radius-sm); }
+            .image-container { width: 90vw; height: 90vw; max-width: 85vh; max-height: 85vh; border-radius: var(--radius-sm); }
+            .placed-item { width: 16%; border-width: 2px; border-radius: 6px; } /* чуть крупнее на мобильных */
+            .btn { padding: 12px 18px; font-size: 16px; min-width: 100px; border-radius: 40px; }
+            .button-row { gap: 8px; }
+            .drag-clone { border-radius: 8px; }
+            .heart { font-size: 22px; }
+        }
+        @media (max-width: 400px) {
+            .image-container { width: 92vw; height: 92vw; }
+            .placed-item { width: 17%; }
+            .btn { padding: 10px 14px; font-size: 15px; min-width: 80px; }
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="tab-bar">
+        <button class="tab-btn active">📋 Task 1</button>
+    </div>
+
+    <div class="instruction-card" id="instructionCard">
+        <span>👆</span> Drag any item to its correct place
+    </div>
+
+    <div class="image-wrapper">
+        <div class="image-container" id="imageContainer">
+            <img class="bg-image" id="bgImage" src="" alt="Background" draggable="false">
+        </div>
+    </div>
+
+    <div class="button-row">
+        <button class="btn btn-check" id="btnCheck">✅ Check</button>
+        <button class="btn btn-reset" id="btnReset">🔄 Reset All</button>
+    </div>
+</div>
+
+<div class="hearts-layer" id="heartsLayer"></div>
+
+<script>
+    (function() {
+        // ==================== НАСТРОЙКИ ====================
+        const IMG_EXT = '.png';            // можно заменить на '.jpg'
+        const SOUND_EXT = '.mp3';
+        const BG_IMAGE_NAME = '1784899972';
+        const SOUND_SUCCESS_NAME = 'success';
+        const SOUND_ERROR_NAME = 'error';
+
+        const BG_IMAGE_PATH = BG_IMAGE_NAME + IMG_EXT;
+        const SOUND_SUCCESS_PATH = SOUND_SUCCESS_NAME + SOUND_EXT;
+        const SOUND_ERROR_PATH = SOUND_ERROR_NAME + SOUND_EXT;
+
+        // Предметы БЕЗ Рисунок33, правильные зоны (X и Y в % от ширины/высоты картинки)
+        const ITEM_DEFS = [
+            { id:'17', file:'Рисунок17', zoneX:[36,50], zoneY:[52,75] },
+            { id:'18', file:'Рисунок18', zoneX:[66,79], zoneY:[52,76] },
+            { id:'19', file:'Рисунок19', zoneX:[6,20],  zoneY:[52,75] },
+            { id:'20', file:'Рисунок20', zoneX:[66,79], zoneY:[52,76] },
+            { id:'21', file:'Рисунок21', zoneX:[7,20],  zoneY:[52,74] },
+            { id:'23', file:'Рисунок23', zoneX:[66,79], zoneY:[51,76] },
+            { id:'24', file:'Рисунок24', zoneX:[81,94], zoneY:[51,76] },
+            { id:'26', file:'Рисунок26', zoneX:[22,34], zoneY:[51,75] },
+            { id:'27', file:'Рисунок27', zoneX:[22,35], zoneY:[51,74] },
+            { id:'28', file:'Рисунок28', zoneX:[22,34], zoneY:[51,74] },
+            { id:'29', file:'Рисунок29', zoneX:[66,80], zoneY:[51,77] },
+            { id:'30', file:'Рисунок30', zoneX:[65,79], zoneY:[50,76] },
+            { id:'32', file:'Рисунок32', zoneX:[81,94], zoneY:[51,77] },
+            { id:'34', file:'Рисунок34', zoneX:[22,34], zoneY:[51,75] },
+            { id:'35', file:'Рисунок35', zoneX:[66,80], zoneY:[49,76] },
+            { id:'36', file:'Рисунок36', zoneX:[6,20],  zoneY:[52,75] },
+            { id:'38', file:'Рисунок38', zoneX:[36,50], zoneY:[52,75] }
+        ];
+
+        // ==================== DOM ====================
+        const imageContainer = document.getElementById('imageContainer');
+        const bgImage = document.getElementById('bgImage');
+        const instructionCard = document.getElementById('instructionCard');
+        const btnCheck = document.getElementById('btnCheck');
+        const btnReset = document.getElementById('btnReset');
+        const heartsLayer = document.getElementById('heartsLayer');
+
+        bgImage.src = BG_IMAGE_PATH;
+        bgImage.onerror = function() {
+            const altExt = IMG_EXT === '.png' ? '.jpg' : '.png';
+            bgImage.src = BG_IMAGE_NAME + altExt;
+        };
+
+        // ==================== ЗВУКИ (Web Audio API) ====================
+        let audioCtx = null;
+        function getAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        let successBuffer = null;
+        let errorBuffer = null;
+
+        async function loadSound(url) {
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const arrayBuffer = await response.arrayBuffer();
+                const ctx = getAudioContext();
+                return await ctx.decodeAudioData(arrayBuffer);
+            } catch (e) {
+                console.warn('Не удалось загрузить звук ' + url, e);
+                return null;
+            }
+        }
+
+        async function preloadSounds() {
+            successBuffer = await loadSound(SOUND_SUCCESS_PATH);
+            errorBuffer = await loadSound(SOUND_ERROR_PATH);
+        }
+
+        function playBuffer(buffer) {
+            if (!buffer) { playFallbackTone(); return; }
+            try {
+                const ctx = getAudioContext();
+                const source = ctx.createBufferSource();
+                source.buffer = buffer;
+                source.connect(ctx.destination);
+                source.start(0);
+            } catch (e) { playFallbackTone(); }
+        }
+
+        function playFallbackTone() {
+            try {
+                const ctx = getAudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.value = 880;
+                gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.2);
+            } catch (e) {}
+        }
+
+        function playSuccessSound() {
+            if (successBuffer) { playBuffer(successBuffer); }
+            else {
+                try {
+                    const ctx = getAudioContext();
+                    const now = ctx.currentTime;
+                    [523.25, 659.25, 783.99].forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.value = freq;
+                        gain.gain.setValueAtTime(0.25, now + i*0.1);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i*0.1 + 0.3);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + i*0.1);
+                        osc.stop(now + i*0.1 + 0.3);
+                    });
+                } catch(e){}
+            }
+        }
+
+        function playErrorSound() {
+            if (errorBuffer) { playBuffer(errorBuffer); }
+            else {
+                try {
+                    const ctx = getAudioContext();
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.value = 220;
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.4);
+                } catch(e){}
+            }
+        }
+
+        // ==================== СОСТОЯНИЕ ====================
+        let placedItems = [];          // { id, def, element, leftPercent, topPercent }
+        let dragInfo = null;
+        let checkedMap = new Map();
+
+        // ==================== НАЧАЛЬНОЕ РАЗМЕЩЕНИЕ (верхняя половина) ====================
+        function calculateInitialPositions() {
+            const count = ITEM_DEFS.length; // 17
+            const cols = 6;
+            const rows = Math.ceil(count / cols); // 3
+            const positions = [];
+
+            // Область в верхней половине, Y до ~48%, чтобы крупные предметы не залезали в целевые зоны
+            const xStart = 5, xEnd = 95;
+            const yStart = 6, yEnd = 48;
+
+            const stepX = (xEnd - xStart) / (cols - 1);
+            const stepY = rows > 1 ? (yEnd - yStart) / (rows - 1) : 0;
+
+            for (let i = 0; i < count; i++) {
+                const row = Math.floor(i / cols);
+                const col = i % cols;
+                const x = xStart + col * stepX;
+                const y = yStart + row * stepY;
+                positions.push({ x, y });
+            }
+            return positions;
+        }
+
+        function createAllItems() {
+            const initialPositions = calculateInitialPositions();
+            imageContainer.querySelectorAll('.placed-item').forEach(el => el.remove());
+            placedItems = [];
+            checkedMap.clear();
+
+            ITEM_DEFS.forEach((def, index) => {
+                const pos = initialPositions[index];
+                const img = document.createElement('img');
+                img.src = def.file + IMG_EXT;
+                img.alt = 'Item ' + def.id;
+                img.className = 'placed-item';
+                img.dataset.itemId = def.id;
+                img.loading = 'lazy';
+                img.onerror = function() {
+                    const altExt = IMG_EXT === '.png' ? '.jpg' : '.png';
+                    if (!img.dataset.fallbackTried) {
+                        img.dataset.fallbackTried = '1';
+                        img.src = def.file + altExt;
+                    }
+                };
+
+                img.style.left = pos.x + '%';
+                img.style.top = pos.y + '%';
+
+                const placedData = {
+                    id: def.id,
+                    def: def,
+                    element: img,
+                    leftPercent: pos.x,
+                    topPercent: pos.y
+                };
+
+                img.addEventListener('mousedown', (e) => onItemDragStart(e, placedData));
+                img.addEventListener('touchstart', (e) => onItemDragStart(e, placedData), { passive: false });
+
+                imageContainer.appendChild(img);
+                placedItems.push(placedData);
+            });
+
+            updateInstruction();
+        }
+
+        function updateInstruction() {
+            instructionCard.innerHTML = '<span>👆</span> Drag any item to its correct place';
+        }
+
+        // ==================== ПЕРЕТАСКИВАНИЕ ====================
+        function getEventPos(e) {
+            if (e.touches && e.touches.length > 0) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            if (e.changedTouches && e.changedTouches.length > 0) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+            return { x: e.clientX, y: e.clientY };
+        }
+
+        function getContainerRect() { return imageContainer.getBoundingClientRect(); }
+
+        function isInsideContainer(cx, cy) {
+            const r = getContainerRect();
+            const m = 8;
+            return cx >= r.left - m && cx <= r.right + m && cy >= r.top - m && cy <= r.bottom + m;
+        }
+
+        function onItemDragStart(e, placedData) {
+            e.preventDefault();
+            const pos = getEventPos(e);
+            const el = placedData.element;
+            const elRect = el.getBoundingClientRect();
+            const offsetX = pos.x - elRect.left;
+            const offsetY = pos.y - elRect.top;
+
+            el.style.visibility = 'hidden';
+            el.style.pointerEvents = 'none';
+            el.classList.remove('correct', 'wrong');
+            checkedMap.delete(el);
+
+            const clone = document.createElement('img');
+            clone.src = el.src;
+            clone.className = 'drag-clone';
+            // Размер клона соответствует увеличенному предмету (15% ширины контейнера)
+            const size = Math.max(55, getContainerRect().width * 0.15);
+            clone.style.width = size + 'px';
+            clone.style.height = size + 'px';
+            clone.style.left = (pos.x - offsetX) + 'px';
+            clone.style.top = (pos.y - offsetY) + 'px';
+            document.body.appendChild(clone);
+
+            dragInfo = {
+                placedData: placedData,
+                clone: clone,
+                offsetX: offsetX,
+                offsetY: offsetY,
+                originalLeft: placedData.leftPercent,
+                originalTop: placedData.topPercent,
+                element: el
+            };
+        }
+
+        function onGlobalMove(e) {
+            if (!dragInfo) return;
+            const pos = getEventPos(e);
+            if (!pos || pos.x === undefined) return;
+            dragInfo.clone.style.left = (pos.x - dragInfo.offsetX) + 'px';
+            dragInfo.clone.style.top = (pos.y - dragInfo.offsetY) + 'px';
+        }
+
+        function onGlobalUp(e) {
+            if (!dragInfo) return;
+            const pos = getEventPos(e);
+            const cx = pos.x, cy = pos.y;
+            const inside = isInsideContainer(cx, cy);
+            const pd = dragInfo.placedData;
+            const el = dragInfo.element;
+
+            if (inside && cx !== undefined) {
+                const rect = getContainerRect();
+                const leftPercent = ((cx - rect.left) / rect.width) * 100;
+                const topPercent = ((cy - rect.top) / rect.height) * 100;
+                const clampedLeft = Math.max(0, Math.min(100, leftPercent));
+                const clampedTop = Math.max(0, Math.min(100, topPercent));
+
+                pd.leftPercent = clampedLeft;
+                pd.topPercent = clampedTop;
+                el.style.left = clampedLeft + '%';
+                el.style.top = clampedTop + '%';
+            } else {
+                el.style.left = dragInfo.originalLeft + '%';
+                el.style.top = dragInfo.originalTop + '%';
+            }
+
+            el.style.visibility = 'visible';
+            el.style.pointerEvents = 'auto';
+            dragInfo.clone.remove();
+            dragInfo = null;
+            updateInstruction();
+        }
+
+        // ==================== ПРОВЕРКА ====================
+        function checkAll() {
+            document.querySelectorAll('.placed-item.correct, .placed-item.wrong').forEach(el => {
+                el.classList.remove('correct', 'wrong');
+            });
+            checkedMap.clear();
+
+            if (placedItems.length === 0) {
+                instructionCard.innerHTML = '<span>⚠️</span> No items to check';
+                return;
+            }
+
+            let allCorrect = true;
+
+            placedItems.forEach(pd => {
+                const el = pd.element;
+                const def = pd.def;
+                const containerRect = getContainerRect();
+                const elRect = el.getBoundingClientRect();
+
+                const centerX = ((elRect.left + elRect.width/2 - containerRect.left) / containerRect.width) * 100;
+                const centerY = ((elRect.top + elRect.height/2 - containerRect.top) / containerRect.height) * 100;
+
+                const inX = centerX >= def.zoneX[0] && centerX <= def.zoneX[1];
+                const inY = centerY >= def.zoneY[0] && centerY <= def.zoneY[1];
+                const isCorrect = inX && inY;
+
+                if (isCorrect) {
+                    el.classList.add('correct');
+                    checkedMap.set(el, 'correct');
+                } else {
+                    el.classList.add('wrong');
+                    checkedMap.set(el, 'wrong');
+                    allCorrect = false;
+                }
+            });
+
+            if (allCorrect) {
+                playSuccessSound();
+                spawnHearts();
+                instructionCard.innerHTML = '<span>🎉</span> All correct! Great job!';
+            } else {
+                playErrorSound();
+                instructionCard.innerHTML = '<span>🔍</span> Some items need adjustment – check the highlights';
+            }
+        }
+
+        function spawnHearts() {
+            const symbols = ['❤️','💕','💖','💗','💝','✨','🌟','💛','🧡','💚'];
+            const count = 28;
+            const frag = document.createDocumentFragment();
+            for (let i=0; i<count; i++) {
+                const heart = document.createElement('span');
+                heart.className = 'heart';
+                heart.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+                heart.style.left = Math.random()*95 + '%';
+                heart.style.fontSize = (20 + Math.random()*34) + 'px';
+                heart.style.animationDuration = (2 + Math.random()*3) + 's';
+                heart.style.animationDelay = Math.random()*1.2 + 's';
+                frag.appendChild(heart);
+            }
+            heartsLayer.appendChild(frag);
+            setTimeout(() => { heartsLayer.innerHTML = ''; }, 4500);
+        }
+
+        // ==================== СБРОС ====================
+        function resetAll() {
+            createAllItems();
+            instructionCard.innerHTML = '<span>👆</span> Drag any item to its correct place';
+            heartsLayer.innerHTML = '';
+            if (dragInfo) {
+                dragInfo.clone?.remove();
+                dragInfo = null;
+            }
+        }
+
+        // ==================== ГЛОБАЛЬНЫЕ СОБЫТИЯ ====================
+        document.addEventListener('mousemove', onGlobalMove, { passive: true });
+        document.addEventListener('mouseup', onGlobalUp);
+        document.addEventListener('touchmove', onGlobalMove, { passive: false });
+        document.addEventListener('touchend', onGlobalUp);
+        document.addEventListener('touchcancel', onGlobalUp);
+
+        imageContainer.addEventListener('dragover', e => e.preventDefault());
+        imageContainer.addEventListener('drop', e => e.preventDefault());
+
+        btnCheck.addEventListener('click', checkAll);
+        btnReset.addEventListener('click', resetAll);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.key === 'c' || e.key === 'C') { e.preventDefault(); checkAll(); }
+            if (e.key === 'r' || e.key === 'R') { e.preventDefault(); resetAll(); }
+        });
+
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                placedItems.forEach(pd => {
+                    pd.leftPercent = Math.max(0, Math.min(100, pd.leftPercent));
+                    pd.topPercent = Math.max(0, Math.min(100, pd.topPercent));
+                    pd.element.style.left = pd.leftPercent + '%';
+                    pd.element.style.top = pd.topPercent + '%';
+                });
+                document.querySelectorAll('.placed-item.correct, .placed-item.wrong').forEach(el => {
+                    el.classList.remove('correct', 'wrong');
+                });
+                checkedMap.clear();
+            }, 250);
+        });
+
+        // ==================== СТАРТ ====================
+        async function init() {
+            createAllItems();
+            preloadSounds().then(() => console.log('🔊 Звуки готовы'));
+            console.log('🍿 Popcorn Sorter – 17 крупных предметов (без Рисунок33)');
+        }
+
+        init();
+    })();
+</script>
+</body>
+</html>
